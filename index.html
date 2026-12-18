@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Create and download a personalized PDF certificate in your browser.">
+  <meta name="referrer" content="no-referrer">
+  <title>Certificate Portal · Meridian Learning Institute</title>
+  <link rel="icon" href="./assets/images/logo.png">
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./" aria-label="Certificate Portal home">
+        <img id="brand-logo" src="./assets/images/logo.png" width="42" height="42" alt="">
+        <span><strong id="organization">Meridian Learning Institute</strong><small>Certificate Portal</small></span>
+      </a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M8 16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-3M7 8h10M7 11h3m0 4-1 5 3-1.5 3 1.5-1-5"/><circle cx="12" cy="14" r="3"/></svg>
+      </div>
+      <h1 id="page-title">Generate your certificate</h1>
+      <p>Enter your details below to personalize and download your certificate.</p>
+    </section>
+
+    <div class="workspace">
+      <section class="panel details" aria-labelledby="details-title">
+        <h2 id="details-title">Participant details</h2>
+        <p class="section-description" id="details-description">Both fields are required.</p>
+        <form id="certificate-form" autocomplete="off">
+          <div class="field">
+            <label for="participant-name">Participant Name <span aria-hidden="true">*</span></label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+              <input id="participant-name" type="text" placeholder="e.g. Aisha Rahman" required aria-describedby="name-error">
+            </div>
+            <p id="name-error" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="sanad-number">Sanad Number <span aria-hidden="true">*</span></label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 4 8 20m8-16-2 16M5 9h15M4 15h15"/></svg>
+              <input id="sanad-number" type="text" placeholder="e.g. 0042-A" required spellcheck="false" autocapitalize="off" aria-describedby="sanad-hint sanad-error">
+            </div>
+            <p id="sanad-hint" class="field-hint">Use the Sanad number provided by your organization.</p>
+            <p id="sanad-error" class="field-error" hidden></p>
+          </div>
+          <button id="generate" class="button primary" type="submit" disabled>
+            <svg class="button-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9m-7-7 7 7m-7-7v7h7M8 15h8m-8 3h5"/></svg>
+            <span class="spinner" hidden></span><span id="generate-label">Generate Certificate</span>
+          </button>
+        </form>
+        <p class="status" id="status" role="status"></p>
+        <p class="error" id="error" role="alert"></p>
+        <noscript><p class="error">Enable JavaScript to generate your certificate.</p></noscript>
+        <div id="result-actions" class="result-actions" hidden>
+          <a id="download" class="button primary">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            Download Certificate
+          </a>
+          <a id="open-pdf" class="text-action" target="_blank" rel="noopener">Open PDF</a>
+          <button id="reset" class="text-action" type="button">Generate Another Certificate</button>
+        </div>
+        <div class="privacy">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8.5 10V7a3.5 3.5 0 1 1 7 0v3M12 14v2"/></svg>
+          <p>Your details stay in your browser. Certificates use self-entered information.</p>
+        </div>
+      </section>
+
+      <section class="panel preview" aria-labelledby="preview-title">
+        <div class="preview-header">
+          <div>
+            <h2 id="preview-title">Certificate preview</h2>
+            <p class="section-description" id="preview-description">Your details will appear here after generation.</p>
+          </div>
+          <span id="preview-badge" class="preview-badge"><span aria-hidden="true"></span>Sample</span>
+        </div>
+        <div id="preview-stage" class="preview-stage">
+          <img id="sample-preview" src="./assets/images/certificate-preview.png" alt="Sample certificate layout">
+          <canvas id="rendered-preview" role="img" aria-label="First page of your personalized certificate" hidden></canvas>
+          <p id="preview-fallback" hidden></p>
+        </div>
+        <div class="preview-caption">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9m-7-7 7 7m-7-7v7h7M8 15h8m-8 3h5"/></svg>
+          <span>PDF document</span>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner"><span id="footer-organization">Meridian Learning Institute</span><span>Certificate Portal</span></div>
+  </footer>
+</body>
+</html>
