@@ -1,6 +1,5 @@
 const nameLetters = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Mark} .,'’\-‐‑]+$/u;
 const anyLetter = /\p{Letter}/u;
-const sanadCharacters = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 
 export class CertificateError extends Error {
   constructor(message, field) {
@@ -9,10 +8,9 @@ export class CertificateError extends Error {
   }
 }
 
-export function validateDetails(name, sanad) {
+export function validateDetails(name) {
   const values = {
     name: name.trim().normalize("NFC").replace(/ +/g, " "),
-    sanad: sanad.trim(),
   };
   const errors = {};
 
@@ -22,22 +20,18 @@ export function validateDetails(name, sanad) {
     errors.name = "Use Latin, Greek, or Cyrillic letters, spaces, and common name punctuation.";
   }
 
-  if (!values.sanad) errors.sanad = "Enter your Sanad number.";
-  else if (values.sanad.length > 32) errors.sanad = "Enter a Sanad number with 32 characters or fewer.";
-  else if (!sanadCharacters.test(values.sanad)) {
-    errors.sanad = "Start with a letter or number. You can also use periods, hyphens, underscores, and slashes.";
-  }
-
   return { values, errors };
 }
 
-export function certificateFilename(pattern, { name, sanad }) {
+export function certificateFilename(pattern, { name }, now = new Date()) {
   const clean = (value) => value.replace(/[^\p{Letter}\p{Mark}\p{Number}._-]+/gu, "_");
   const encoder = new TextEncoder();
-  const format = pattern.replace(/\.pdf$/i, "").replaceAll("{sanad}", clean(sanad));
+  const pad = (value, width = 2) => String(value).padStart(width, "0");
+  const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}_${pad(now.getMilliseconds(), 3)}`;
+  const format = pattern.replace(/\.pdf$/i, "").replaceAll("{timestamp}", timestamp);
   const nameSlots = format.split("{name}").length - 1;
   const fixedBytes = encoder.encode(clean(format.replaceAll("{name}", ""))).length;
-  // Reserve room for the Sanad number when truncating a long Unicode name.
+  // Keep generated filenames within common filesystem limits.
   const nameBudget = Math.floor((230 - fixedBytes) / Math.max(1, nameSlots));
   const personalized = format.replaceAll("{name}", truncate(clean(name), nameBudget));
   let safeName = truncate(clean(personalized), 230).replace(/^\.+|\.+$/g, "") || "Certificate";

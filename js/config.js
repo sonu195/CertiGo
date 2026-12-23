@@ -3,28 +3,22 @@ export const config = {
   templatePage: 0,
   previewImage: "./assets/images/certificate-preview.png",
   organization: {
-    name: "Meridian Learning Institute",
+    name: "Track to Court Run 2026",
     logo: "./assets/images/logo.png",
   },
   assetsTimeoutMs: 20000,
   autoDownload: false,
-  filename: "Certificate_{name}_{sanad}.pdf",
+  filename: "Track_to_Court_Certificate_{name}_{timestamp}.pdf",
   font: {
     family: "TimesRoman",
-    path: "./assets/fonts/NotoSerif-MediumItalic.ttf",
+    path: "./assets/fonts/NotoSerif-Bold.ttf",
   },
   fields: {
     name: {
-      x: 421, y: 293,
-      align: "center", maxWidth: 590,
-      size: 43, minSize: 16, maxSize: 46,
-      color: "#174635",
-    },
-    sanad: {
-      x: 421, y: 140,
-      align: "center", maxWidth: 260,
-      size: 16, minSize: 10, maxSize: 18,
-      color: "#174635",
+      x: 548, y: 391,
+      align: "center", maxWidth: 376,
+      size: 19, minSize: 11, maxSize: 20,
+      color: "#111111",
     },
   },
 };

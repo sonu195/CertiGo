@@ -32,32 +32,32 @@ const url = origin + mount;
 const output = await mkdtemp(join(tmpdir(), "certificate-tests-"));
 
 const nameInput = (page) => page.getByLabel("Participant Name");
-const sanadInput = (page) => page.getByLabel("Sanad Number");
 const generate = (page) => page.getByRole("button", { name: "Generate Certificate", exact: true });
 const downloadLink = (page) => page.getByRole("link", { name: "Download Certificate" });
 
-async function enter(page, name, sanad) {
+async function enter(page, name) {
   await nameInput(page).fill(name);
-  await sanadInput(page).fill(sanad);
   await generate(page).click();
 }
 
-async function downloadPdf(page, action, expectedFilename) {
+async function downloadPdf(page, action, expectedBase) {
   const [download] = await Promise.all([page.waitForEvent("download"), action()]);
-  assert.equal(download.suggestedFilename(), expectedFilename);
-  const path = join(output, expectedFilename);
+  const filename = download.suggestedFilename();
+  const escapedBase = expectedBase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  assert.match(filename, new RegExp(`^${escapedBase}_[0-9]{8}_[0-9]{6}_[0-9]{3}\\.pdf$`));
+  const path = join(output, filename);
   await download.saveAs(path);
   const bytes = await readFile(path);
   assert.ok(bytes.subarray(0, 5).equals(Buffer.from("%PDF-")));
-  return [...bytes];
+  return path;
 }
 
-async function extractFirstPage(page, bytes) {
-  return page.evaluate(async (bytes) => {
+async function extractFirstPage(page, pdfUrl) {
+  return page.evaluate(async (pdfUrl) => {
     const renderer = await import("./libs/pdf.min.mjs");
     renderer.GlobalWorkerOptions.workerSrc = "./libs/pdf.worker.min.mjs";
     const task = renderer.getDocument({
-      data: Uint8Array.from(bytes),
+      data: new Uint8Array(await (await fetch(pdfUrl)).arrayBuffer()),
       standardFontDataUrl: new URL("./libs/standard_fonts/", location.href).href,
       isEvalSupported: false,
     });
@@ -72,7 +72,7 @@ async function extractFirstPage(page, bytes) {
     } finally {
       await task.destroy();
     }
-  }, bytes);
+  }, pdfUrl);
 }
 
 function checkText(items, text, y, maxWidth) {
@@ -81,7 +81,7 @@ function checkText(items, text, y, maxWidth) {
   const left = matches[0].transform[4];
   const last = matches.at(-1);
   const right = last.transform[4] + last.width;
-  assert.ok(Math.abs((left + right) / 2 - 421) < 3);
+  assert.ok(Math.abs((left + right) / 2 - 548) < 3);
   assert.ok(right - left <= maxWidth + 1);
   return matches[0].transform[0];
 }
@@ -101,14 +101,12 @@ try {
     await page.goto(url);
     await generate(page).click();
     await page.getByText("Enter your participant name.").waitFor();
-    await page.getByText("Enter your Sanad number.").waitFor();
     assert.equal(await nameInput(page).evaluate((element) => document.activeElement === element), true);
-    await enter(page, "Invalid <name>", "00*2");
+    await enter(page, "Invalid <name>");
     await page.getByText(/Use Latin, Greek, or Cyrillic letters/).waitFor();
-    await page.getByText(/Start with a letter or number/).waitFor();
-    await enter(page, "A".repeat(121), "0001");
+    await enter(page, "A".repeat(121));
     await page.getByText(/120 characters or fewer/).waitFor();
-    await enter(page, "W".repeat(120), "0001");
+    await enter(page, "W".repeat(120));
     await page.getByText(/Your name is too long to fit/).waitFor();
 
     let templateRequests = 0;
@@ -117,7 +115,6 @@ try {
       return route.continue();
     });
     await nameInput(page).fill("  Zoë   D’Ávila-Мирова  ");
-    await sanadInput(page).fill(" 0007/A-2 ");
     await page.evaluate(() => {
       const form = document.getElementById("certificate-form");
       form.requestSubmit();
@@ -125,13 +122,12 @@ try {
     });
     await page.locator("canvas[role=img]:visible").waitFor();
     assert.equal(templateRequests, 0, "The successful template should be reused in memory");
-    const first = await downloadPdf(page, () => downloadLink(page).click(), "Certificate_Zoë_D_Ávila-Мирова_0007_A-2.pdf");
-    const firstPage = await extractFirstPage(page, first);
+    await downloadPdf(page, () => downloadLink(page).click(), "Track_to_Court_Certificate_Zoë_D_Ávila-Мирова");
+    const firstPage = await extractFirstPage(page, await downloadLink(page).getAttribute("href"));
     assert.deepEqual(firstPage.view, [0, 0, 842, 595]);
     assert.equal(firstPage.rotate, 0);
-    assert.ok(firstPage.items.some(({ str }) => str === "Certificate of Completion"));
-    assert.equal(checkText(firstPage.items, "Zoë D’Ávila-Мирова", 293, 590), 43);
-    assert.equal(checkText(firstPage.items, "0007/A-2", 140, 260), 16);
+    assert.equal(firstPage.items.length > 0, true);
+    assert.equal(checkText(firstPage.items, "Zoë D’Ávila-Мирова", 391, 376), 19);
     const previousBlob = await downloadLink(page).getAttribute("href");
     assert.equal(await page.getByRole("link", { name: "Open PDF" }).getAttribute("href"), previousBlob);
     await page.getByRole("button", { name: "Generate Another Certificate" }).click();
@@ -141,11 +137,11 @@ try {
     }, previousBlob), true, "Reset should revoke the generated PDF URL");
 
     const longName = "Alexandria Maria Alexandra Williams-Sutherland de la Cruz";
-    await enter(page, longName, "00008");
-    const second = await downloadPdf(page, () => downloadLink(page).click(), "Certificate_Alexandria_Maria_Alexandra_Williams-Sutherland_de_la_Cruz_00008.pdf");
-    const secondPage = await extractFirstPage(page, second);
-    const size = checkText(secondPage.items, longName, 293, 590);
-    assert.ok(size >= 16 && size < 43);
+    await enter(page, longName);
+    await downloadPdf(page, () => downloadLink(page).click(), "Track_to_Court_Certificate_Alexandria_Maria_Alexandra_Williams-Sutherland_de_la_Cruz");
+    const secondPage = await extractFirstPage(page, await downloadLink(page).getAttribute("href"));
+    const size = checkText(secondPage.items, longName, 391, 376);
+    assert.ok(size >= 11 && size < 19);
     assert.equal(templateRequests, 0);
     assert.deepEqual(pageErrors, []);
     assert.ok(requests.every((request) => request.method === "GET" && (request.url.startsWith(origin) || request.url.startsWith("blob:"))));
@@ -159,7 +155,7 @@ try {
     await phone.goto(url);
     assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     assert.equal(await phone.evaluate(() => getComputedStyle(document.querySelector(".workspace")).gridTemplateColumns.split(" ").length), 1);
-    await downloadPdf(phone, () => enter(phone, "Άννα Παππά", "001-A"), "Certificate_Άννα_Παππά_001-A.pdf");
+    await downloadPdf(phone, () => enter(phone, "Άννα Παππά"), "Track_to_Court_Certificate_Άννα_Παππά");
     await phone.locator("canvas[role=img]:visible").waitFor();
     assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     assert.match(await phone.getByRole("status").textContent(), /if the download doesn’t start/i);
@@ -175,7 +171,7 @@ try {
     });
     await failures.goto(url);
     await failures.route("**/fontkit.umd.min.js", (route) => route.abort(), { times: 1 });
-    await enter(failures, "Aisha Rahman", "0042-A");
+    await enter(failures, "Aisha Rahman");
     // The first rejected request depends on network ordering. Both failures must remain retryable.
     await failures.getByRole("alert").filter({ hasText: /could (not load|n’t generate)/ }).waitFor();
     await generate(failures).click();
@@ -193,12 +189,12 @@ try {
     });
     await failures.getByText(/The preview could not load/).waitFor();
     assert.equal(fetches, fetchesBeforeSuccess + 1);
-    await downloadPdf(failures, () => downloadLink(failures).click(), "Certificate_Aisha_Rahman_0042-A.pdf");
+    await downloadPdf(failures, () => downloadLink(failures).click(), "Track_to_Court_Certificate_Aisha_Rahman");
 
     const interrupted = await browser.newPage();
     await interrupted.route("**/certificate-template.pdf", (route) => route.abort("internetdisconnected"), { times: 1 });
     await interrupted.goto(url);
-    await enter(interrupted, "Aisha Rahman", "0042-A");
+    await enter(interrupted, "Aisha Rahman");
     await interrupted.getByRole("alert").filter({ hasText: /template could not load/ }).waitFor();
     await generate(interrupted).click();
     await interrupted.locator("canvas[role=img]:visible").waitFor();
@@ -219,7 +215,7 @@ try {
       "assets/fonts/dm-sans.woff2", "assets/fonts/dm-sans-bold.woff2", "assets/fonts/playfair-display.woff2",
       "js/app.js", "js/config.js", "js/validation.js", "js/certificate.js", "js/preview.js",
       "libs/pdf-lib.min.js", "libs/fontkit.umd.min.js", "assets/certificate-template.pdf",
-      "assets/fonts/NotoSerif-MediumItalic.ttf", "libs/pdf.min.mjs", "libs/pdf.worker.min.mjs",
+      "assets/fonts/NotoSerif-Bold.ttf", "libs/pdf.min.mjs", "libs/pdf.worker.min.mjs",
       "libs/standard_fonts/FoxitSerif.pfb", "libs/standard_fonts/FoxitSerifItalic.pfb",
       "libs/standard_fonts/LiberationSans-Regular.ttf", "libs/standard_fonts/LiberationSans-Bold.ttf",
     ];

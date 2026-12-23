@@ -7,7 +7,6 @@ const byId = (id) => document.getElementById(id);
 const form = byId("certificate-form");
 const fields = {
   name: { input: byId("participant-name"), error: byId("name-error") },
-  sanad: { input: byId("sanad-number"), error: byId("sanad-error") },
 };
 const generate = byId("generate");
 const actions = byId("result-actions");
@@ -113,7 +112,7 @@ form.addEventListener("submit", async (event) => {
   if (busy || pdfUrl) return;
   status.textContent = "";
   error.textContent = "";
-  const { values, errors } = validateDetails(fields.name.input.value, fields.sanad.input.value);
+  const { values, errors } = validateDetails(fields.name.input.value);
   for (const key of Object.keys(fields)) showFieldError(key, errors[key]);
   const invalid = Object.keys(errors)[0];
   if (invalid) {

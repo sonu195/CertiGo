@@ -47,7 +47,7 @@ function loadBytes(path, label) {
 }
 
 function placeText(page, pdfLib, font, characters, field, value, position) {
-  const label = field === "name" ? "name" : "Sanad number";
+  const label = field === "name" ? "name" : field;
   if ([...value].some((character) => !characters.has(character.codePointAt(0)))) {
     throw new CertificateError(`The certificate font cannot display one or more characters in your ${label}.`, field);
   }
